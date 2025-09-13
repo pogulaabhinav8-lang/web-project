@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head><link rel="stylesheet" href="css.css5">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Student Wellness — Check-in & Dashboard</title>
+
+  <!-- Chart.js for charts -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --muted:#94a3b8; --accent:#7c3aed; --accent-2:#06b6d4;
+      --glass: rgba(255,255,255,0.04);
+      --radius:12px; --pad:16px;
+      color-scheme: dark;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      min-height:100vh;
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background: linear-gradient(180deg,#071126 0%, #08142a 60%);
+      color:#e6eef6;
+      padding:20px;
+      display:flex;
+      justify-content:center;
+    }
+
+    .wrapper{width:1200px; max-width:100%; display:grid; grid-template-columns:360px 1fr; gap:18px;}
+
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border-radius:var(--radius);
+      padding:var(--pad);
+      box-shadow:0 8px 28px rgba(2,6,23,0.6);
+    }
+
+    header{display:flex; gap:12px; align-items:center; margin-bottom:8px}
+    .logo{width:48px;height:48px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:flex;align-items:center;justify-content:center;font-weight:800}
+    h1{font-size:1.05rem;margin:0}
+    .muted{color:var(--muted); font-size:0.9rem}
+
+    /* left column */
+    .left{display:flex; flex-direction:column; gap:12px}
+    label{display:block;font-size:0.9rem;margin-bottom:6px;color:var(--muted)}
+    input[type="text"], textarea, select{
+      width:100%; padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.03);
+      background:transparent; color:inherit; font-size:0.95rem;
+    }
+    textarea{min-height:110px; resize:vertical}
+    .row{display:flex; gap:8px}
+    .small{flex:1}
+
+    .mood-wrap{background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.00)); padding:10px; border-radius:8px}
+    .mood-value{font-weight:700; font-size:1.1rem; margin-left:8px}
+
+    button.btn{
+      background:linear-gradient(90deg,var(--accent),var(--accent-2));
+      border:none;padding:10px 14px;border-radius:10px;color:white;font-weight:700;cursor:pointer;
+    }
+    button.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06); color:var(--muted); padding:9px 12px;border-radius:8px;cursor:pointer}
+    .recs{margin-top:8px;background:rgba(255,255,255,0.02);padding:10px;border-radius:8px}
+
+    /* right column */
+    .right{display:flex; flex-direction:column; gap:12px}
+    .stats{display:flex; gap:12px}
+    .stat{flex:1; padding:12px;border-radius:8px;background:linear-gradient(180deg, rgba(255,255,255,0.015), rgba(255,255,255,0.005)); text-align:center}
+    .stat h3{margin:0;font-weight:600}
+    .small-text{font-size:0.85rem;color:var(--muted)}
+
+    .chart-wrap{background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.00)); padding:12px;border-radius:8px; min-height:220px}
+
+    .entries{max-height:240px; overflow:auto; padding:6px; display:flex; flex-direction:column; gap:8px}
+    .entry{padding:8px;border-radius:8px;background:rgba(255,255,255,0.02); font-size:0.9rem}
+
+    footer{margin-top:6px;color:var(--muted); font-size:0.85rem}
+
+    @media (max-width:980px){
+      .wrapper{grid-template-columns:1fr; padding:10px}
+      .stats{flex-direction:row; overflow:auto}
+    }
+
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <!-- LEFT: Check-in -->
+    <div class="card left">
+      <header>
+        <div class="logo">SW</div>
+        <div>
+          <h1>Student Wellness — Quick Check-in</h1>
+          <div class="muted">Daily mood, journaling & immediate support</div>
+        </div>
+      </header>
+
+      <div>
+        <label for="name">Name (optional)</label>
+        <input id="name" type="text" placeholder="e.g., Ananya" />
+      </div>
+
+      <div>
+        <label for="mood">Self-rated mood <span id="moodValue" class="mood-value">5</span>/10</label>
+        <div class="mood-wrap">
+          <input id="mood" type="range" min="0" max="10" value="5" />
+        </div>
+      </div>
+
+      <div>
+        <label for="journal">How are you feeling today? (optional)</label>
+        <textarea id="journal" placeholder="Write a sentence or two..."></textarea>
+      </div>
+
+      <div style="display:flex; gap:8px; margin-top:6px;">
+        <button id="submitBtn" class="btn">Submit Check-in</button>
+        <button id="clearBtn" class="ghost">Clear All</button>
+      </div>
+
+      <div id="recsContainer" class="recs" style="display:none">
+        <strong>Personalized recommendations</strong>
+        <div id="recsList" style="margin-top:8px"></div>
+      </div>
+
+      <div style="margin-top:10px" class="small-text">
+        Data is stored locally in your browser (localStorage). To integrate with a server later, replace the local-storage calls with API requests.
+      </div>
+    </div>
+
+    <!-- RIGHT: Dashboard -->
+    <div class="card right">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <h2 style="margin:0">Wellness Dashboard</h2>
+          <div class="muted">Trends from your check-ins</div>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <div class="muted">Range</div>
+          <select id="rangeSelect">
+            <option value="7">Last 7</option>
+            <option value="30" selected>Last 30</option>
+            <option value="1000">All</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="stats" style="margin-top:8px">
+        <div class="stat">
+          <h3 id="statCount">—</h3>
+          <div class="small-text">Check-ins</div>
+        </div>
+        <div class="stat">
+          <h3 id="statAvg">—</h3>
+          <div class="small-text">Avg sentiment</div>
+        </div>
+        <div class="stat">
+          <h3 id="statTop">—</h3>
+          <div class="small-text">Top emotion</div>
+        </div>
+      </div>
+
+      <div class="chart-wrap" style="margin-top:10px">
+        <canvas id="sentimentChart" style="height:220px"></canvas>
+      </div>
+
+      <div class="chart-wrap" style="margin-top:10px; display:grid; grid-template-columns: 1fr 360px; gap:10px">
+        <div>
+          <canvas id="emotionChart" style="height:220px"></canvas>
+        </div>
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center">
+            <div class="muted">Recent entries</div>
+            <div style="display:flex; gap:6px">
+              <button id="exportBtn" class="ghost">Export CSV</button>
+              <button id="deleteBtn" class="ghost">Delete Last</button>
+            </div>
+          </div>
+          <div class="entries" id="entriesList" style="margin-top:10px"></div>
+        </div>
+      </div>
+
+      <footer>Tip: Submit a short journal or mood number each day. If you see 3+ consecutive low days, consider reaching out to a counselor.</footer>
+    </div>
+  </div>
+
+  <script>
+    /************************************************************************
+     * Lightweight client-side sentiment + emotion analyzer and dashboard
+     * - Stores checkins in localStorage
+     * - Creates simple sentiment score (-1 .. 1) using small lexicon
+     * - Maps keywords to coarse emotions (joy, sadness, anger, fear, neutral)
+     * - Recommendation engine picks tailored suggestions based on emotion & history
+     **************************************************************************/
+
+    // ---- Utilities ----
+    const $ = id => document.getElementById(id);
+    const nowISO = () => new Date().toISOString();
+
+    // ---- Small lexicon for sentiment scoring (AFINN-like tiny subset) ----
+    // Positive words add +1, negative words add -1; scaled by word frequency and punctuation.
+    const SENT_LEX = {
